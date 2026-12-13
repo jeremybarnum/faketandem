@@ -76,6 +76,7 @@ func (h *Harness) stateActions() map[string]http.HandlerFunc {
 		"qualifyingevent":   h.actionQualifyingEvent,
 		"time":              h.actionSetPumpTime,
 		"reset":             h.actionReset,
+		"pairing/replace":   h.actionPairingReplace,
 		"filltubing/button": h.actionFillTubingButton,
 		"cartridge/ready":   h.actionCartridgeReady,
 		"cartridge/insert":  h.actionCartridgeInsert,

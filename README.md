@@ -263,6 +263,17 @@ curl -X POST http://127.0.0.1:8080/api/state/reset -d '{"keep_clock":true}'
 `POST /api/state/reset` returns `409` while the pump delivers. A connected
 driver stays connected, where a pump would drop the link.
 
+A Mobi holds one pairing key and one link, so a second controller (a watch,
+another phone) takes the pump only by pairing with it. To stand in for that
+controller:
+
+```bash
+# Another controller pairs with the pump now: the link drops, and the pump
+# holds a key no driver was given. A driver that held the old key is refused
+# at key confirmation until it pairs again with the code.
+curl -X POST http://127.0.0.1:8080/api/state/pairing/replace
+```
+
 `POST /api/clock/advance` returns `409` while the pump is on the real clock.
 Advancing is time passing: the simulator delivers over the step. Setting the
 clock with a `PUT` is not: the next tick counts from the new reading.
