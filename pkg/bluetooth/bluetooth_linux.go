@@ -58,20 +58,24 @@ type Ble struct {
 	pumpNameForAdv  string
 }
 
-// DefaultServerOptions contains the default options for the BLE server on Linux
-var DefaultServerOptions = []gatt.Option{
-	gatt.LnxMaxConnections(1),
-	gatt.LnxDeviceID(-1, true),
-	gatt.LnxSetAdvertisingParameters(&cmd.LESetAdvertisingParameters{
-		AdvertisingIntervalMin: 0x00f4,
-		AdvertisingIntervalMax: 0x00f4,
-		AdvertisingChannelMap:  0x7,
-	}),
+// serverOptions are the BLE server's options on Linux, on adapter hci<adapter>
+// (-1: the first one found).
+func serverOptions(adapter int) []gatt.Option {
+	return []gatt.Option{
+		gatt.LnxMaxConnections(1),
+		gatt.LnxDeviceID(adapter, true),
+		gatt.LnxSetAdvertisingParameters(&cmd.LESetAdvertisingParameters{
+			AdvertisingIntervalMin: 0x00f4,
+			AdvertisingIntervalMax: 0x00f4,
+			AdvertisingChannelMap:  0x7,
+		}),
+	}
 }
 
-// New creates a new BLE device with the Tandem pump service
-func New(adapterID string) (*Ble, error) {
-	d, err := gatt.NewDevice(DefaultServerOptions...)
+// New creates a new BLE device with the Tandem pump service on adapter
+// hci<adapter>, or the first one found for -1.
+func New(adapter int) (*Ble, error) {
+	d, err := gatt.NewDevice(serverOptions(adapter)...)
 	if err != nil {
 		log.Fatalf("pkg bluetooth; failed to open device, err: %s", err)
 		return nil, err

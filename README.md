@@ -94,6 +94,7 @@ Flags:
 | Flag | Default | Purpose |
 |---|---|---|
 | `-transport` | `ble` on Linux, `virtual` elsewhere | Which link to use. |
+| `-hci` | `-1` | BLE transport only: the adapter, `hci<n>`; -1 takes the first one found. For a machine with a second adapter another emulator uses. |
 | `-virtual-addr` | `127.0.0.1:8081` | Address the virtual link listens on. |
 | `-virtual-peripheral-id` | derived from the pump serial number | Stable peripheral UUID reported in `hello`. |
 | `-virtual-mtu` | `23` | Virtual transport only: the ATT MTU to announce and fragment responses to. 23 is the Bluetooth spec minimum and gives the 20-byte notifications pumpX2's `Packetize` produces; a real Mobi over iOS negotiates a much larger MTU, so most responses arrive in a single notification. Changeable at runtime via `PUT /api/transport`. |

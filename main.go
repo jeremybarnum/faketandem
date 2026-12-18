@@ -46,6 +46,7 @@ func main() {
 	var gradleCmd = flag.String("gradle-cmd", "./gradlew", "gradle command to use")
 	var javaCmd = flag.String("java-cmd", "java", "java command to use")
 	var transportName = flag.String("transport", defaultTransport(), "transport to use: 'ble' (real BLE peripheral, Linux only) or 'virtual' (radio-free virtual GATT link over TCP)")
+	var hciAdapter = flag.Int("hci", -1, "ble transport only: the Bluetooth adapter to use, hci<n> (default: the first one found)")
 	var virtualAddr = flag.String("virtual-addr", bluetooth.DefaultVirtualAddr, "address the virtual GATT transport listens on")
 	var virtualPeripheralID = flag.String("virtual-peripheral-id", "", "stable peripheral UUID reported by the virtual transport (default: derived deterministically from the pump serial number)")
 	var virtualMTU = flag.Int("virtual-mtu", bluetooth.DefaultATTMTU, "virtual transport only: ATT MTU to report and fragment responses to. The default 23 is the spec minimum and gives the 20-byte notifications pumpX2 and the cliparser jar produce; a real Mobi over iOS negotiates a much larger one, so most responses arrive in a single notification. Changeable at runtime via PUT /api/transport.")
@@ -134,6 +135,7 @@ func main() {
 		ackAfterHandling: *virtualAckAfterHandling,
 		attMTU:           *virtualMTU,
 		serialNumber:     pumpState.GetSerialNumber(),
+		hci:              *hciAdapter,
 		socket:           *impossibleSocket,
 		impossibleMTU:    *impossibleMTU,
 	})
@@ -248,6 +250,7 @@ type transportConfig struct {
 	ackAfterHandling bool
 	attMTU           int
 	serialNumber     string
+	hci              int
 	socket           string
 	impossibleMTU    int
 }
@@ -256,8 +259,12 @@ type transportConfig struct {
 func newTransport(cfg transportConfig) (bluetooth.Transport, error) {
 	switch cfg.name {
 	case transportBle:
-		log.Info("Using BLE transport (adapter hci0)")
-		return bluetooth.New("hci0")
+		if cfg.hci < 0 {
+			log.Info("Using BLE transport (the first adapter found)")
+		} else {
+			log.Infof("Using BLE transport (adapter hci%d)", cfg.hci)
+		}
+		return bluetooth.New(cfg.hci)
 	case transportVirtual:
 		log.Infof("Using virtual GATT transport on %s (ATT MTU %d, %d-byte notifications)",
 			cfg.virtualAddr, cfg.attMTU, bluetooth.MaxNotificationBytes(cfg.attMTU))
