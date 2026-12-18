@@ -18,9 +18,13 @@ while [ $# -gt 0 ]; do
 	esac
 done
 [ -n "$sock" ] && [ -n "$port" ] || { echo "usage: $0 -transport impossible -socket <path> -api :<port> [-state <file>] [-fresh]" >&2; exit 2; }
-"$here/build/faketandem" -transport impossible -socket "$sock" -api-addr "127.0.0.1:$port" &
+# Each line gets the clock time the rig's tests read the pump's log by; the pump stamps seconds since its start.
+# Through a fifo, so that $pump is the pump and the stamper ends with it.
+fifo=$(mktemp -u -t faketandem-log); mkfifo "$fifo"
+perl -MPOSIX -pe 'BEGIN { $| = 1 } $_ = strftime("%Y-%m-%dT%H:%M:%S ", localtime) . $_' <"$fifo" &
+"$here/build/faketandem" -transport impossible -socket "$sock" -api-addr "127.0.0.1:$port" >"$fifo" 2>&1 &
 pump=$!
-trap 'kill $pump 2>/dev/null' INT TERM EXIT
+trap 'kill $pump 2>/dev/null; rm -f "$fifo"' INT TERM EXIT
 i=0
 until curl -s -m 1 -X POST "http://127.0.0.1:$port/api/bluetooth/pairingstate" -d '{"pairingState":"PairStep1"}' >/dev/null 2>&1; do
 	i=$((i + 1)); [ $i -le 100 ] || break
