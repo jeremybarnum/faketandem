@@ -5,7 +5,8 @@
 #   sportmode-rig.sh -transport impossible -socket <path> -api :<port> -state <file> [-fresh]
 #
 # The pump keeps its state in memory: -state and -fresh are accepted and ignored, so a restart is a
-# fresh pump that the apps must pair again. The pump is made discoverable once its API answers.
+# fresh pump that the apps must pair again. The pump is made discoverable once its API answers, and delivers
+# basal in 5-minute cycles.
 here=$(cd "$(dirname "$0")/.." && pwd)
 sock= port=
 while [ $# -gt 0 ]; do
@@ -25,4 +26,7 @@ until curl -s -m 1 -X POST "http://127.0.0.1:$port/api/bluetooth/pairingstate" -
 	i=$((i + 1)); [ $i -le 100 ] || break
 	sleep 0.2
 done
+# Basal in 5-minute cycles, each with its BasalDelivery and DailyBasal records, as a Mobi delivers it: TandemKit's
+# delivered total and basal reconciliation read them.
+curl -s -m 3 -X PATCH "http://127.0.0.1:$port/api/state" -d '{"basal_cycle_enabled":true}' >/dev/null
 wait $pump
