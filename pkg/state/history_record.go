@@ -408,6 +408,14 @@ func encodeBasalStatePayload(payload []byte, typeID int, fields map[string]inter
 			payload[i] = uint8(fieldFlag(fields, key))
 		}
 
+	case HistoryBolusPermissionChange:
+		// bolusId u16 @0, source u8 @2 (1 an app over Bluetooth, 2 Control-IQ, 3 the pump's screen, on the
+		// grant), u8 @3, changeReasonId u8 @4 (pumpX2#142; the meanings are inferred from captures)
+		binary.LittleEndian.PutUint16(payload[0:2], uint16(fieldInt(fields, "bolusId")))
+		payload[2] = uint8(fieldInt(fields, "unknownU8At12"))
+		payload[3] = uint8(fieldInt(fields, "unknownU8At13"))
+		payload[4] = uint8(fieldInt(fields, "changeReasonId"))
+
 	case HistorySetTempRateResponse:
 		// status u8 @0, unknown11 u8 @1, tempRateId u16 @2
 		payload[0] = uint8(fieldInt(fields, "status"))

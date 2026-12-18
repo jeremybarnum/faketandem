@@ -52,12 +52,13 @@ func (h *BolusPermissionHandler) HandleMessage(msg *pumpx2.ParsedMessage, pumpSt
 	// Grant bolus permission
 	log.Info("Granting bolus permission")
 
+	bolusID := pumpState.GetNextBolusID()
 	response, err := h.bridge.EncodeMessage(
 		msg.TxID,
 		"BolusPermissionResponse",
 		map[string]interface{}{
 			"status":       0,
-			"bolusId":      pumpState.GetNextBolusID(),
+			"bolusId":      bolusID,
 			"nackReasonId": 0,
 		},
 	)
@@ -65,6 +66,7 @@ func (h *BolusPermissionHandler) HandleMessage(msg *pumpx2.ParsedMessage, pumpSt
 	if err != nil {
 		return nil, fmt.Errorf("failed to encode BolusPermissionResponse: %w", err)
 	}
+	pumpState.RecordBolusPermissionGranted(int(bolusID))
 
 	return &Response{
 		ResponseMessage: response,

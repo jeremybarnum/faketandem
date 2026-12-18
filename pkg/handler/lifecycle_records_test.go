@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"encoding/binary"
 	"testing"
 	"time"
 
+	"github.com/jwoglom/faketandem/pkg/bluetooth"
 	"github.com/jwoglom/faketandem/pkg/protocol"
 	"github.com/jwoglom/faketandem/pkg/state"
 )
@@ -295,5 +297,39 @@ func TestABluetoothTempRateWritesItsSetTempRateResponseWithTheBasalCycle(t *test
 	activated := recordsOfType(t, ps, "TempRateActivated")
 	if responses[0].Sequence <= activated[len(activated)-1].Sequence {
 		t.Error("the SetTempRateResponse record is not after the activation it answers")
+	}
+}
+
+// TestABolusPermissionGivenOverBluetoothWritesItsGrantRecordWithTheBasalCycle:
+// a pump keeps a BolusPermissionChange record naming the bolus id and an app
+// over Bluetooth as its source, which a driver reads to tell another app's bolus
+// from its own. Only the basal cycle writes it.
+func TestABolusPermissionGivenOverBluetoothWritesItsGrantRecordWithTheBasalCycle(t *testing.T) {
+	bridge := testBridge(t)
+	ps := state.NewPumpState()
+	grant := func() {
+		t.Helper()
+		permission := roundTrip(t, bridge, bluetooth.CharControl, "BolusPermissionRequest", nil)
+		if _, err := NewBolusPermissionHandler(bridge).HandleMessage(permission, ps); err != nil {
+			t.Fatal(err)
+		}
+	}
+	grant()
+	if got := recordCount(t, ps, "BolusPermissionChange"); got != 0 {
+		t.Fatalf("%d BolusPermissionChange records with the cycle off, want none", got)
+	}
+
+	ps.SetBasalCycleEnabled(true)
+	grant()
+	grants := recordsOfType(t, ps, "BolusPermissionChange")
+	if len(grants) != 1 {
+		t.Fatalf("BolusPermissionChange records = %+v, want one", grants)
+	}
+	record := grants[0].EncodeRecord()
+	if id := binary.LittleEndian.Uint16(record[10:12]); uint32(id) != ps.PeekNextBolusID() {
+		t.Errorf("the record names bolus %d, want %d", id, ps.PeekNextBolusID())
+	}
+	if record[12] != 1 {
+		t.Errorf("the record's source is %d, want 1 (an app over Bluetooth)", record[12])
 	}
 }

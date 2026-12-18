@@ -523,6 +523,20 @@ func (ps *PumpState) basalCycleClosedLoopChanged(at time.Time) {
 	}
 }
 
+// RecordBolusPermissionGranted writes the BolusPermissionChange grant record a
+// pump keeps for a bolus permission given to an app over Bluetooth, which a
+// driver reads to tell another app's bolus from its own. Written with the basal
+// cycle, as SetTempRateResponse is, so a driver's existing view of the log does
+// not change while the cycle is off. The release record is not written.
+func (ps *PumpState) RecordBolusPermissionGranted(bolusID int) {
+	if !ps.BasalCycleEnabled() {
+		return
+	}
+	ps.AddHistoryLogEntryWithExtra(HistoryBolusPermissionChange, "BolusPermissionChange",
+		map[string]interface{}{"bolusId": bolusID, "unknownU8At12": 1, "unknownU8At13": 0, "changeReasonId": 0},
+		nil)
+}
+
 // RecordSetTempRateResponse writes the SetTempRateResponse (309) record a pump
 // keeps for every temp rate set over Bluetooth. A temp rate started on the
 // pump's own screen has none. Only the basal cycle writes it, so a driver's
