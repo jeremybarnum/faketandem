@@ -49,6 +49,8 @@ func main() {
 	var virtualAddr = flag.String("virtual-addr", bluetooth.DefaultVirtualAddr, "address the virtual GATT transport listens on")
 	var virtualPeripheralID = flag.String("virtual-peripheral-id", "", "stable peripheral UUID reported by the virtual transport (default: derived deterministically from the pump serial number)")
 	var virtualMTU = flag.Int("virtual-mtu", bluetooth.DefaultATTMTU, "virtual transport only: ATT MTU to report and fragment responses to. The default 23 is the spec minimum and gives the 20-byte notifications pumpX2 and the cliparser jar produce; a real Mobi over iOS negotiates a much larger one, so most responses arrive in a single notification. Changeable at runtime via PUT /api/transport.")
+	var impossibleSocket = flag.String("socket", "", "impossible transport only: the ImpossiBLE provider socket the iOS Simulator's apps reach the pump through")
+	var impossibleMTU = flag.Int("impossible-mtu", 185, "impossible transport only: the ATT MTU of an app's link (iOS negotiates 185 with a Mobi)")
 	var virtualAckAfterHandling = flag.Bool("virtual-ack-after-handling", false, "virtual transport only: run the write handler synchronously and ack the write afterwards, reproducing the Linux/gatt ordering instead of real-pump ordering")
 	var apiAddr = flag.String("api-addr", api.DefaultAddr, "address the HTTP/WebSocket API server listens on")
 	var uiDir = flag.String("ui-dir", "", "directory to serve the web UI from instead of the copy built into the binary, to edit it without a rebuild")
@@ -132,6 +134,8 @@ func main() {
 		ackAfterHandling: *virtualAckAfterHandling,
 		attMTU:           *virtualMTU,
 		serialNumber:     pumpState.GetSerialNumber(),
+		socket:           *impossibleSocket,
+		impossibleMTU:    *impossibleMTU,
 	})
 	if err != nil {
 		log.Fatalf("Could not start transport: %s", err)
@@ -244,6 +248,8 @@ type transportConfig struct {
 	ackAfterHandling bool
 	attMTU           int
 	serialNumber     string
+	socket           string
+	impossibleMTU    int
 }
 
 // newTransport constructs the selected transport.
@@ -262,8 +268,13 @@ func newTransport(cfg transportConfig) (bluetooth.Transport, error) {
 			AckAfterHandling: cfg.ackAfterHandling,
 			ATTMTU:           cfg.attMTU,
 		})
+	case transportImpossible:
+		if cfg.socket == "" {
+			return nil, fmt.Errorf("-transport impossible needs -socket")
+		}
+		return newImpossibleTransport(cfg.socket, cfg.serialNumber, cfg.peripheralID, cfg.impossibleMTU)
 	default:
-		return nil, fmt.Errorf("unknown transport %q (expected %q or %q)", cfg.name, transportBle, transportVirtual)
+		return nil, fmt.Errorf("unknown transport %q (expected %q, %q or %q)", cfg.name, transportBle, transportVirtual, transportImpossible)
 	}
 }
 
