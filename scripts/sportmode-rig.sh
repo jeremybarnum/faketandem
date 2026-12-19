@@ -31,6 +31,9 @@ until curl -s -m 1 -X POST "http://127.0.0.1:$port/api/bluetooth/pairingstate" -
 	sleep 0.2
 done
 # Basal in 5-minute cycles, each with its BasalDelivery and DailyBasal records, as a Mobi delivers it: TandemKit's
-# delivered total and basal reconciliation read them.
-curl -s -m 3 -X PATCH "http://127.0.0.1:$port/api/state" -d '{"basal_cycle_enabled":true}' >/dev/null
+# delivered total and basal reconciliation read them. Boluses at a Mobi's speed under 10 U (TandemKit's
+# bolusSpeedUnder10U): the driver dates a bolus's end no earlier than that speed allows, so a faster pump ends
+# boluses before the driver's ledger does.
+curl -s -m 3 -X PATCH "http://127.0.0.1:$port/api/state" \
+	-d '{"basal_cycle_enabled":true,"bolus_rate_units_per_second":0.034787}' >/dev/null
 wait $pump
