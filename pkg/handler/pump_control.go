@@ -392,6 +392,9 @@ func (h *SimpleControlHandler) RequiresAuth() bool {
 // HandleMessage processes the request and returns a success response
 func (h *SimpleControlHandler) HandleMessage(msg *pumpx2.ParsedMessage, pumpState *state.PumpState) (*Response, error) {
 	log.Infof("Handling %s: txID=%d cargo=%v", h.msgType, msg.TxID, msg.Cargo)
+	if h.msgType == "DisconnectPumpRequest" {
+		pumpState.Unpaired()
+	}
 
 	params, ok := simpleControlResponseParamsOverrides[h.responseType]
 	if !ok {

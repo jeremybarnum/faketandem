@@ -87,7 +87,7 @@ func (ps *PumpState) RecordBolusActivated(bolusID uint32, units float64, sourceI
 // which made a completed bolus indistinguishable from a canceled one in the
 // log.
 func (ps *PumpState) RecordBolusCompleted(bolusID uint32, delivered, requested float64, endReasonID int) uint32 {
-	return ps.AddHistoryLogEntryWithExtra(HistoryBolusCompleted, "BolusCompleted",
+	sequence := ps.AddHistoryLogEntryWithExtra(HistoryBolusCompleted, "BolusCompleted",
 		map[string]interface{}{
 			"completionStatusId": endReasonID,
 			"bolusId":            bolusID,
@@ -96,6 +96,8 @@ func (ps *PumpState) RecordBolusCompleted(bolusID uint32, delivered, requested f
 			"insulinRequested":   requested,
 		},
 		nil)
+	ps.recordDailyBasalAtBolusEnd()
+	return sequence
 }
 
 // RecordTempRateActivated writes the TempRateActivated record for a temp rate

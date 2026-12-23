@@ -43,6 +43,7 @@ func main() {
 	var pumpX2JarPath = flag.String("pumpx2-jar-path", "", "path to a prebuilt cliparser jar for -message-codec pumpx2/compare and -jpake-mode pumpx2; skips gradle entirely and implies -pumpx2-mode=jar")
 	var jpakeMode = flag.String("jpake-mode", config.JPAKEModeGo, "JPAKE pairing: 'go' (native EC-JPAKE, a port of pumpX2's) or 'pumpx2' (pumpX2's jpake-server subprocess)")
 	var jpakeLongTermKey = flag.String("jpake-long-term-key", "", "hex-encoded JPAKE long-term key to pre-seed, letting a previously-paired client quick-pair (reconnect via Jpake3SessionKeyRequest directly) without a fresh full pairing; also displayed/settable in the web UI once derived from a completed pairing")
+	var unpairForgetsKey = flag.Bool("unpair-forgets-key", false, "DisconnectPumpRequest, which Tandem's apps call Unpair, drops the pairing's long-term key: the worst case of what a real pump may do")
 	var gradleCmd = flag.String("gradle-cmd", "./gradlew", "gradle command to use")
 	var javaCmd = flag.String("java-cmd", "java", "java command to use")
 	var transportName = flag.String("transport", defaultTransport(), "transport to use: 'ble' (real BLE peripheral, Linux only) or 'virtual' (radio-free virtual GATT link over TCP)")
@@ -126,6 +127,7 @@ func main() {
 		log.Fatalf("-first-id %d is not between 1 and 60000", *firstID)
 	}
 	pumpState.StartIDsAt(*firstID)
+	pumpState.UnpairForgetsKey = *unpairForgetsKey
 	log.Infof("Pump state initialized: serial=%s, model=%s, API version=%d.%d",
 		pumpState.GetSerialNumber(), pumpState.Model, pumpState.GetAPIVersionMajor(), pumpState.GetAPIVersionMinor())
 	log.Infof("Initial state: reservoir=%.1f units, battery=%d%%, basal rate=%.2f U/hr",

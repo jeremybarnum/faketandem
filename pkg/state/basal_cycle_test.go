@@ -190,21 +190,36 @@ func TestDailyBasalTotalsTheCyclesIncludingOneASuspendCutShort(t *testing.T) {
 	}
 
 	daily := records(ps, "DailyBasal")
-	if len(daily) != len(wantMinutes) {
-		t.Fatalf("%d DailyBasal records, want one 90 s after each 279", len(daily))
+	if len(daily) != len(wantMinutes)/2 {
+		t.Fatalf("%d DailyBasal records, want one 90 s after every other 279", len(daily))
 	}
 	for i, record := range daily {
-		if !record.Timestamp.Equal(got[i].at.Add(90 * time.Second)) {
-			t.Errorf("DailyBasal %d at %v, want 90 s after its 279 at %v", i, record.Timestamp, got[i].at)
+		if !record.Timestamp.Equal(got[2*i].at.Add(90 * time.Second)) {
+			t.Errorf("DailyBasal %d at %v, want 90 s after the 279 at %v", i, record.Timestamp, got[2*i].at)
 		}
 	}
 	// The cycle at minute 5 counts in full though the suspend cut it short.
 	last := daily[len(daily)-1].Data["dailyTotalBasal"].(float64)
-	if want := 4.0 / 12; math.Abs(last-want) > 1e-9 {
-		t.Errorf("dailyTotalBasal = %v, want %v from four cycles at 1 U/hr", last, want)
+	if want := 3.0 / 12; math.Abs(last-want) > 1e-9 {
+		t.Errorf("dailyTotalBasal = %v, want %v from three cycles at 1 U/hr", last, want)
 	}
 	if rate := daily[len(daily)-1].Data["lastBasalRate"].(float64); rate != 1.0 {
 		t.Errorf("lastBasalRate = %v, want the latest 279's 1 U/hr", rate)
+	}
+}
+
+func TestABolusEndWritesDailyBasal(t *testing.T) {
+	ps, clock, sim, _ := cyclePump(t)
+	advance(clock, sim, 7*time.Minute)
+	before := len(records(ps, "DailyBasal"))
+	ps.RecordBolusCompleted(1, 0.5, 0.5, 3)
+
+	daily := records(ps, "DailyBasal")
+	if len(daily) != before+1 {
+		t.Fatalf("%d DailyBasal records, want %d", len(daily), before+1)
+	}
+	if got, want := daily[before].Data["dailyTotalBasal"].(float64), 2.0/12; math.Abs(got-want) > 1e-9 {
+		t.Errorf("dailyTotalBasal = %v, want %v from two cycles at 1 U/hr", got, want)
 	}
 }
 

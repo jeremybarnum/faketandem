@@ -39,6 +39,11 @@ const (
 	// for a cycle: late enough that a reader taking the total as settled a
 	// minute after the 279 (as TandemKit does) can use it.
 	dailyBasalRecordDelay = 90 * time.Second
+	// dailyBasalRecordCycles is how often a Mobi writes the record: about every
+	// ten minutes, so for every other cycle (three exports from real Mobis,
+	// TandemKit docs/basal-history-reconciliation-plan.md). It writes one at
+	// each bolus's completion too.
+	dailyBasalRecordCycles = 2
 )
 
 // commandedRateSource values a 279 carries.
@@ -93,6 +98,9 @@ type basalCycle struct {
 	events     []basalCycleEvent
 	dailyTotal float64
 	dailyDay   int64
+	// cyclesSinceDaily counts the cycles since the one DailyBasal was last
+	// written for.
+	cyclesSinceDaily int
 
 	pcm           int
 	cgmAvailable  bool
@@ -104,7 +112,7 @@ type basalCycle struct {
 }
 
 func newBasalCycle() *basalCycle {
-	return &basalCycle{pcm: PCMOpenLoop, cgmAvailable: true, algorithmRate: -1, dailyDay: -1, segment: -1}
+	return &basalCycle{pcm: PCMOpenLoop, cgmAvailable: true, algorithmRate: -1, dailyDay: -1, segment: -1, cyclesSinceDaily: dailyBasalRecordCycles - 1}
 }
 
 // BasalCycleSnapshot is the cycle's state as the harness reports it.
@@ -372,8 +380,11 @@ func (ps *PumpState) writeBasalCycle(at time.Time) {
 	}
 	c.next = at.Add(BasalCycleLength)
 	c.events = append(c.events,
-		basalCycleEvent{at: at.Add(dailyBasalGrowthDelay), kind: cycleGrowth, units: units},
-		basalCycleEvent{at: at.Add(dailyBasalRecordDelay), kind: cycleDailyRecord})
+		basalCycleEvent{at: at.Add(dailyBasalGrowthDelay), kind: cycleGrowth, units: units})
+	if c.cyclesSinceDaily++; c.cyclesSinceDaily >= dailyBasalRecordCycles {
+		c.cyclesSinceDaily = 0
+		c.events = append(c.events, basalCycleEvent{at: at.Add(dailyBasalRecordDelay), kind: cycleDailyRecord})
+	}
 	sort.SliceStable(c.events, func(i, j int) bool { return c.events[i].at.Before(c.events[j].at) })
 	if at.After(c.through) {
 		c.through = at
@@ -387,21 +398,40 @@ func (ps *PumpState) applyBasalCycleEvent(event basalCycleEvent) {
 	case cycleGrowth:
 		c.dailyTotal += event.units
 	case cycleDailyRecord:
-		ps.mutex.RLock()
-		iob := ps.ReadIOBUnlocked().Displayed()
-		battery := ps.Battery.Percentage
-		ps.mutex.RUnlock()
-		ps.AddHistoryLogEntryAt(HistoryDailyBasal, "DailyBasal", event.at, map[string]interface{}{
-			"dailyTotalBasal":  c.dailyTotal,
-			"lastBasalRate":    c.rate,
-			"iob":              iob,
-			"finalEventForDay": false,
-			"batteryChargeRaw": battery,
-			"lipoMv":           3900,
-		})
+		ps.writeDailyBasal(event.at)
 	}
 	if event.at.After(c.through) {
 		c.through = event.at
+	}
+}
+
+func (ps *PumpState) writeDailyBasal(at time.Time) {
+	c := ps.basalCycle
+	ps.mutex.RLock()
+	iob := ps.ReadIOBUnlocked().Displayed()
+	battery := ps.Battery.Percentage
+	ps.mutex.RUnlock()
+	ps.AddHistoryLogEntryAt(HistoryDailyBasal, "DailyBasal", at, map[string]interface{}{
+		"dailyTotalBasal":  c.dailyTotal,
+		"lastBasalRate":    c.rate,
+		"iob":              iob,
+		"finalEventForDay": false,
+		"batteryChargeRaw": battery,
+		"lipoMv":           3900,
+	})
+}
+
+// recordDailyBasalAtBolusEnd writes the DailyBasal record a pump writes as a
+// bolus completes.
+func (ps *PumpState) recordDailyBasalAtBolusEnd() {
+	now := ps.Now()
+	ps.AdvanceBasalCycle(now)
+	c := ps.basalCycle
+	c.mtx.Lock()
+	defer c.mtx.Unlock()
+	if c.enabled {
+		ps.rollDailyTotal(now)
+		ps.writeDailyBasal(now)
 	}
 }
 

@@ -44,6 +44,11 @@ type PumpState struct {
 	// so the emulator can honor that quick-pair flow.
 	LongTermKey []byte
 
+	// UnpairForgetsKey makes DisconnectPumpRequest, which Tandem's apps call
+	// Unpair, drop LongTermKey. What a real pump forgets at it is not known;
+	// this is the worst case, for testing a driver that must not send it.
+	UnpairForgetsKey bool
+
 	// Insulin Delivery
 	Basal *BasalState
 	Bolus *BolusState
@@ -560,6 +565,16 @@ func (ps *PumpState) SetLongTermKey(key []byte) {
 	defer ps.mutex.Unlock()
 
 	ps.LongTermKey = key
+}
+
+// Unpaired applies UnpairForgetsKey.
+func (ps *PumpState) Unpaired() {
+	ps.mutex.Lock()
+	defer ps.mutex.Unlock()
+
+	if ps.UnpairForgetsKey {
+		ps.LongTermKey = nil
+	}
 }
 
 // Authenticated returns whether authentication completed on this connection.
