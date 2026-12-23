@@ -109,6 +109,18 @@ func TestGetNextBolusID_IsMonotonic(t *testing.T) {
 	}
 }
 
+func TestStartIDsAt_SetsTheNextBolusAndTempRateID(t *testing.T) {
+	ps := NewPumpState()
+	ps.StartIDsAt(4000)
+
+	if id := ps.GetNextBolusID(); id != 4000 {
+		t.Errorf("first bolus ID = %d, want 4000", id)
+	}
+	if id := ps.NextTempRateID(); id != 4000 {
+		t.Errorf("first temp rate ID = %d, want 4000", id)
+	}
+}
+
 func TestRecordLastBolus(t *testing.T) {
 	ps := NewPumpState()
 

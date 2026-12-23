@@ -57,6 +57,7 @@ func main() {
 	var uiDir = flag.String("ui-dir", "", "directory to serve the web UI from instead of the copy built into the binary, to edit it without a rebuild")
 	var pumpTimeZone = flag.String("pump-timezone", "", "IANA time zone whose local time the emulated pump's clock is set to at startup, e.g. 'America/New_York' (default: the host's local zone; 'UTC' disables the local-time convention). A Tandem pump holds a date and time with no zone attached and every consumer decodes its wire timestamps as local time; the offset is fixed at startup and does not follow DST. Changeable at runtime via PUT /api/clock, POST /api/state/time and ChangeTimeDateRequest.")
 	var scenario = flag.String("scenario", "", "replay hours of pump use before the first connection, so a driver pairing finds history, IOB, a last bolus and a running temp rate: a built-in preset ("+strings.Join(harness.ScenarioPresets(), ", ")+") or a scenario JSON file (see POST /api/state/scenario)")
+	var firstID = flag.Int("first-id", 1, "the first bolus ID and temp rate ID (1 to 60000). A host that kept doses from an earlier run ignores new ones under the same IDs, so give a restarted pump a higher one")
 	var requestLogSize = flag.Int("request-log-size", reqlog.DefaultCapacity, "how many messages the integration-harness request log (GET /api/log) retains")
 
 	flag.Parse()
@@ -121,6 +122,10 @@ func main() {
 
 	// Initialize pump state
 	pumpState := state.NewPumpState()
+	if *firstID < 1 || *firstID > 60000 {
+		log.Fatalf("-first-id %d is not between 1 and 60000", *firstID)
+	}
+	pumpState.StartIDsAt(*firstID)
 	log.Infof("Pump state initialized: serial=%s, model=%s, API version=%d.%d",
 		pumpState.GetSerialNumber(), pumpState.Model, pumpState.GetAPIVersionMajor(), pumpState.GetAPIVersionMinor())
 	log.Infof("Initial state: reservoir=%.1f units, battery=%d%%, basal rate=%.2f U/hr",

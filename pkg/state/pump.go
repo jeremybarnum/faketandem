@@ -650,6 +650,16 @@ func (ps *PumpState) GetNextBolusID() uint32 {
 	return ps.nextBolusID
 }
 
+// StartIDsAt makes first the next bolus ID and the next temp rate ID. A host keeps doses under the
+// pump's serial and these IDs, so a restarted pump counting from 1 again repeats doses it has stored.
+func (ps *PumpState) StartIDsAt(first int) {
+	ps.mutex.Lock()
+	defer ps.mutex.Unlock()
+
+	ps.nextBolusID = uint32(first - 1)
+	ps.nextTempRateID = first - 1
+}
+
 // PeekNextBolusID returns the ID GetNextBolusID last handed out, without
 // allocating a new one.
 func (ps *PumpState) PeekNextBolusID() uint32 {
