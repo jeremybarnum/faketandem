@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"math"
 	"testing"
 	"time"
@@ -414,5 +415,29 @@ func TestTimeLeftIsInMillisecondsOfWholeMinutes(t *testing.T) {
 
 	if got := records(ps, "TempRateCompleted")[0].Data["timeLeft"]; got != 25*60*1000 {
 		t.Errorf("timeLeft = %v, want 25 whole minutes in ms", got)
+	}
+}
+
+func TestASignedRequestIsLoggedWithTheTimeItWasSignedWith(t *testing.T) {
+	ps, _ := lifecyclePump(t)
+	ps.NoteSignedStamp(1764775)
+	ps.RecordControlRequest(OpCodeSetTempRateRequest)
+	if n := countRecords(ps, "ControlRequest"); n != 0 {
+		t.Fatalf("%d ControlRequest records with the cycle off", n)
+	}
+
+	ps.SetBasalCycleEnabled(true)
+	ps.RecordControlRequest(OpCodeSetTempRateRequest)
+	ps.RecordBolusPermissionGranted(9)
+
+	// pumpX2 #145's record 723592: stamp 1764775, opcode 164
+	raw, _ := records(ps, "ControlRequest")[0].Data["raw"].([]byte)
+	if want := []byte{0xa7, 0xed, 0x1a, 0x00, 0xa4}; !bytes.Equal(raw, want) {
+		t.Errorf("ControlRequest payload = %x, want %x", raw, want)
+	}
+	entries := ps.GetHistoryLogEntries(0, math.MaxUint32)
+	last := entries[len(entries)-2:]
+	if last[0].TypeID != HistoryBolusPermissionChange || last[1].TypeID != HistoryBolusPermissionRequest {
+		t.Errorf("records %d, %d: want the grant, then its request", last[0].TypeID, last[1].TypeID)
 	}
 }

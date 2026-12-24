@@ -46,6 +46,7 @@ func (r *Router) checkRequestSignature(msg *pumpx2.ParsedMessage) error {
 		return fmt.Errorf("%w: HMAC %x (timeSinceReset %d) is not the session key's", errRequestNotSigned,
 			trailer.HMAC, trailer.TimeSinceReset)
 	}
+	r.pumpState.NoteSignedStamp(trailer.TimeSinceReset)
 	return nil
 }
 

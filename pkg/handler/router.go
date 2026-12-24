@@ -910,7 +910,10 @@ func (r *Router) applyBasalChange(change StateChange) {
 	// instant, and its completion is recorded before whatever replaced it so
 	// the log reads in the order it happened.
 	if r.pumpState.GetTempRate().TempRateID != basalState.TempRateID {
-		r.pumpState.EndTempRate(r.pumpState.Now())
+		_, _, ended := r.pumpState.EndTempRate(r.pumpState.Now())
+		if ended && !basalState.TempBasalActive {
+			r.pumpState.RecordControlRequest(state.OpCodeStopTempRateRequest)
+		}
 	}
 
 	r.pumpState.SetBasalState(basalState)
@@ -921,6 +924,7 @@ func (r *Router) applyBasalChange(change StateChange) {
 		// back out of TempRateActivatedHistoryLog. RecordTempRateActivated is
 		// the single writer the harness path uses too, so the two agree.
 		r.pumpState.RecordTempRateActivated(basalState, r.pumpState.GetProfileBasalRate())
+		r.pumpState.RecordControlRequest(state.OpCodeSetTempRateRequest)
 		r.pumpState.RecordSetTempRateResponse(0, basalState.TempRateID)
 	}
 	if r.qeNotifier != nil {

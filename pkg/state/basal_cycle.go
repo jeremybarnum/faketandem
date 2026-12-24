@@ -1,6 +1,7 @@
 package state
 
 import (
+	"encoding/binary"
 	"math"
 	"sort"
 	"sync"
@@ -565,6 +566,41 @@ func (ps *PumpState) RecordBolusPermissionGranted(bolusID int) {
 	ps.AddHistoryLogEntryWithExtra(HistoryBolusPermissionChange, "BolusPermissionChange",
 		map[string]interface{}{"bolusId": bolusID, "unknownU8At12": 1, "unknownU8At13": 0, "changeReasonId": 0},
 		nil)
+	ps.recordSignedRequest(HistoryBolusPermissionRequest, "BolusPermissionRequest", nil)
+}
+
+// The opcodes of the requests RecordControlRequest is written for.
+const (
+	OpCodeSetTempRateRequest  = 164
+	OpCodeStopTempRateRequest = 166
+)
+
+// NoteSignedStamp keeps the time value of the signed request being handled,
+// for the record the pump makes of the request.
+func (ps *PumpState) NoteSignedStamp(stamp uint32) {
+	ps.mutex.Lock()
+	defer ps.mutex.Unlock()
+	ps.signedStamp = stamp
+}
+
+// RecordControlRequest writes the ControlRequest (290) record a pump keeps of a
+// signed request, with the time value the app signed it with. The pump writes
+// what the request did first (TempRateActivated, TempRateCompleted), then this,
+// then its response (pumpX2 #145). A bolus permission has a record of its own
+// (338), also after what it did. Written with the basal cycle, as
+// SetTempRateResponse is.
+func (ps *PumpState) RecordControlRequest(opCode uint8) {
+	if !ps.BasalCycleEnabled() {
+		return
+	}
+	ps.recordSignedRequest(HistoryControlRequest, "ControlRequest", []byte{opCode})
+}
+
+func (ps *PumpState) recordSignedRequest(typeID int, name string, rest []byte) {
+	ps.mutex.RLock()
+	payload := binary.LittleEndian.AppendUint32(nil, ps.signedStamp)
+	ps.mutex.RUnlock()
+	ps.AddHistoryLogEntryWithExtra(typeID, name, map[string]interface{}{"raw": append(payload, rest...)}, nil)
 }
 
 // RecordSetTempRateResponse writes the SetTempRateResponse (309) record a pump

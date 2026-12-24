@@ -27,6 +27,7 @@ type PumpState struct {
 
 	// Authentication
 	AuthKey         []byte
+	signedStamp     uint32 // the time value the last signed request carried
 	PairingCode     string
 	IsAuthenticated bool
 
